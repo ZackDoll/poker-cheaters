@@ -39,7 +39,7 @@ export async function deleteSession(id) {
   return (await api.delete('/sessions', { params: { id } })).data
 }
 
-// setup: { seats, button, smallBlind, bigBlind, ante }. This and the calls below that change a
+// setup: { slots, seats, button, smallBlind, bigBlind, ante }. This and the calls below that change a
 // hand all return the whole hand, with the pot and whose turn it is in hand.table.
 export async function startHand(sessionId, setup) {
   return (await api.post('/hands', { sessionId, ...setup })).data

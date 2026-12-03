@@ -17,9 +17,13 @@ function blind(value, label) {
 
 // Who is dealt in (clockwise), who has the button, and the blinds. 'me' is the user's own seat.
 async function cleanSetup(userId, body) {
-  const { seats, button } = body
+  const { seats, button, slots } = body
   if (!Array.isArray(seats) || seats.length < 2 || seats.length > MAX_SEATS) throw new HttpError(400, 'Seat between 2 and 10 players')
   if (new Set(seats).size !== seats.length) throw new HttpError(400, 'The same player is seated twice')
+  // slots is where everyone sits, with null for an empty chair, so the table looks the same next hand.
+  if (!Array.isArray(slots) || slots.length > MAX_SEATS || JSON.stringify(slots.filter((id) => id !== null)) !== JSON.stringify(seats)) {
+    throw new HttpError(400, 'Invalid seats')
+  }
   const names = await opponentNames(userId)
   if (!seats.every((id) => id === ME || names.has(id))) throw new HttpError(404, 'One of the seated players no longer exists')
   if (!seats.includes(button)) throw new HttpError(400, 'Choose who has the button')
@@ -27,7 +31,7 @@ async function cleanSetup(userId, body) {
   const bigBlind = blind(body.bigBlind, 'big blind')
   if (bigBlind === 0) throw new HttpError(400, 'Enter the big blind')
   if (smallBlind > bigBlind) throw new HttpError(400, 'The small blind can’t be more than the big blind')
-  return { seats, button, smallBlind, bigBlind, ante: blind(body.ante ?? 0, 'ante') }
+  return { slots, seats, button, smallBlind, bigBlind, ante: blind(body.ante ?? 0, 'ante') }
 }
 
 const startsWith = (cards, prefix) => prefix.every((card, index) => cards[index] === card)
@@ -95,7 +99,7 @@ async function labelActions(handId, shown) {
 }
 
 export default route({
-  // Starts the next hand: { sessionId, seats, button, smallBlind, bigBlind, ante }.
+  // Starts the next hand: { sessionId, slots, seats, button, smallBlind, bigBlind, ante }.
   async POST({ user, body, res }) {
     const session = await ownedSession(user.id, idFrom(body.sessionId, 'session id'))
     if (session.ended_at) throw new HttpError(409, 'This session has ended')

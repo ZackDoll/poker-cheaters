@@ -98,7 +98,7 @@
 @keyframes playing-card-deal {
   from {
     opacity: 0;
-    transform: translate(-40px, -90px) rotate(-14deg) scale(0.6);
+    transform: translate(var(--deal-x, -40px), var(--deal-y, -90px)) rotate(-14deg) scale(0.6);
   }
   to {
     opacity: 1;

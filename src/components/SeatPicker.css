@@ -1,0 +1,88 @@
+.seatpicker {
+  width: min(420px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  padding: 0;
+  border: 1px solid var(--tell-border);
+  border-radius: 20px;
+  background: var(--tell-surface);
+  color: var(--tell-text);
+}
+
+.seatpicker::backdrop {
+  background: rgba(5, 10, 8, 0.78);
+}
+
+.seatpicker-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+}
+
+.seatpicker-title {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-family: 'Bricolage Grotesque', sans-serif;
+  font-size: 22px;
+}
+
+.seatpicker-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.seatpicker-option {
+  padding: 10px 16px;
+  border: 1px solid var(--tell-outline);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--tell-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.seatpicker-option:hover:not(:disabled) {
+  border-color: var(--tell-gold);
+}
+
+.seatpicker-option:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.seatpicker-remove:hover {
+  border-color: var(--tell-coral);
+}
+
+.seatpicker-new {
+  display: flex;
+  gap: 8px;
+}
+
+.seatpicker-input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--tell-border);
+  border-radius: 10px;
+  background: var(--tell-bg);
+  color: var(--tell-text);
+  font: inherit;
+}
+
+.seatpicker-error {
+  margin: 0;
+  font-size: 14px;
+  color: var(--tell-coral);
+}
+
+.seatpicker-cancel {
+  align-self: flex-end;
+  padding: 8px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--tell-muted);
+  font: inherit;
+  cursor: pointer;
+}

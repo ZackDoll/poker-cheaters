@@ -1,0 +1,266 @@
+/* Seats sit on an ellipse. --seat-x and --seat-y (-1 to 1) come from each seat's place on it,
+   and --reach-x / --reach-y say how far from the middle that is. */
+.pokertable {
+  --reach-x: 43cqw;
+  --reach-y: 22cqw;
+  position: relative;
+  width: 100%;
+  max-width: 1040px;
+  margin: 0 auto;
+  container-type: inline-size;
+}
+
+/* The container can't size itself with its own units, so the rim sets the height. */
+.pokertable-rim {
+  height: 58cqw;
+  padding: 7cqw 6cqw;
+}
+
+.pokertable-felt {
+  height: 100%;
+  border: 2.2cqw solid var(--tell-rim);
+  border-radius: 50cqw;
+  background:
+    radial-gradient(ellipse at center, transparent 58%, rgba(0, 0, 0, 0.35)),
+    radial-gradient(ellipse at 50% 40%, var(--tell-felt), var(--tell-felt-deep));
+  box-shadow:
+    0 0 0 3px var(--tell-rim-light),
+    inset 0 0 0 2px var(--tell-rim-light),
+    inset 0 10px 40px rgba(0, 0, 0, 0.5),
+    0 24px 50px rgba(0, 0, 0, 0.5);
+}
+
+.pokertable-center {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  transform: translate(-50%, -50%);
+  text-align: center;
+}
+
+.pokertable-seat,
+.pokertable-bet {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) translate(calc(var(--seat-x) * var(--reach-x)), calc(var(--seat-y) * var(--reach-y)));
+}
+
+.pokertable-seat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 150px;
+}
+
+.pokertable-add {
+  width: 60px;
+  height: 60px;
+  border: 2px dashed var(--tell-outline);
+  border-radius: 50%;
+  background: var(--tell-section);
+  color: var(--tell-gold);
+  font: inherit;
+  font-size: 30px;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    border-color 0.2s,
+    transform 0.2s var(--tell-ease);
+}
+
+.pokertable-add:hover {
+  border-color: var(--tell-gold);
+  transform: scale(1.08);
+}
+
+.pokertable-add:focus-visible,
+.pokertable-plate:focus-visible {
+  outline: 2px solid var(--tell-gold);
+  outline-offset: 3px;
+}
+
+/* The cards fly in from the middle of the table, and land above the name plate. */
+.pokertable-hole {
+  --deal-x: calc(var(--seat-x) * var(--reach-x) * -1);
+  --deal-y: calc(var(--seat-y) * var(--reach-y) * -1);
+  display: flex;
+  gap: 4px;
+  margin-bottom: 4px;
+  transition:
+    opacity 0.4s,
+    transform 0.4s var(--tell-ease);
+}
+
+.pokertable-folded .pokertable-hole {
+  opacity: 0;
+  transform: translate(calc(var(--deal-x) * 0.4), calc(var(--deal-y) * 0.4)) scale(0.6);
+}
+
+.pokertable-plate {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 12px 6px 8px;
+  border: 1px solid var(--tell-outline);
+  border-radius: 999px;
+  background: var(--tell-surface);
+  color: var(--tell-text);
+  font: inherit;
+  text-align: left;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45);
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+
+button.pokertable-plate {
+  cursor: pointer;
+}
+
+button.pokertable-plate:hover {
+  border-color: var(--tell-gold);
+}
+
+.pokertable-folded .pokertable-plate {
+  color: var(--tell-dim);
+  box-shadow: none;
+}
+
+.pokertable-acting {
+  border-color: var(--tell-gold);
+  box-shadow:
+    0 0 0 2px var(--tell-gold),
+    0 0 22px rgba(244, 201, 93, 0.45);
+}
+
+.pokertable-who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.pokertable-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.pokertable-status {
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--tell-muted);
+}
+
+.pokertable-acting .pokertable-status {
+  color: var(--tell-gold);
+}
+
+.pokertable-dealer,
+.pokertable-blind {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.pokertable-dealer {
+  right: -6px;
+  bottom: -8px;
+  width: 24px;
+  background: var(--tell-text);
+  color: var(--tell-bg);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+}
+
+.pokertable-blind {
+  bottom: -8px;
+  left: -4px;
+  padding: 0 7px;
+  background: var(--tell-chip-blue);
+  color: var(--tell-text);
+}
+
+/* A bet sits between the player and the middle. */
+.pokertable-bet {
+  --reach-x: 26cqw;
+  --reach-y: 12.5cqw;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px 3px 4px;
+  border-radius: 999px;
+  background: rgba(5, 10, 8, 0.65);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.pokertable-chip {
+  width: 20px;
+  height: 20px;
+  border: 4px dashed var(--tell-text);
+  border-radius: 50%;
+  background: var(--tell-chip-red);
+}
+
+/* A taller table on narrow screens, with two seats down each side. */
+@container (max-width: 640px) {
+  .pokertable-rim {
+    height: 138cqw;
+    padding: 14cqw 10cqw;
+  }
+
+  .pokertable-seat {
+    --reach-x: 41cqw;
+    --reach-y: 56cqw;
+    width: 104px;
+  }
+
+  /* Bets line up above and below the board, clear of the plates on each side. */
+  .pokertable-bet {
+    transform: translate(-50%, -50%) translate(calc(var(--seat-x) * 12cqw), clamp(-35cqw, var(--seat-y) * 48cqw, 35cqw));
+    font-size: 14px;
+  }
+
+  .pokertable-dealer {
+    right: -14px;
+  }
+
+  .pokertable-plate {
+    gap: 6px;
+    padding: 4px 10px 4px 5px;
+  }
+
+  .pokertable-name {
+    font-size: 13px;
+  }
+
+  .pokertable-status {
+    font-size: 11px;
+  }
+
+  .pokertable-center .playing-card {
+    --card-w: 32px;
+    --card-h: 46px;
+    font-size: 14px;
+  }
+
+  .pokertable-center .playing-card-front {
+    gap: 1px;
+    font-size: 14px;
+  }
+}

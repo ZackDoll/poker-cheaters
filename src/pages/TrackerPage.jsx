@@ -4,11 +4,10 @@ import ActionFeed from '../components/ActionFeed.jsx'
 import ActionForm from '../components/ActionForm.jsx'
 import DealPrompt from '../components/DealPrompt.jsx'
 import HandResult from '../components/HandResult.jsx'
+import LiveTable from '../components/LiveTable.jsx'
 import PageNotice from '../components/PageNotice.jsx'
 import ShowdownPanel from '../components/ShowdownPanel.jsx'
-import TableSeats from '../components/TableSeats.jsx'
 import TableSetup from '../components/TableSetup.jsx'
-import TrackerBoard from '../components/TrackerBoard.jsx'
 import TrackerCamera from '../components/TrackerCamera.jsx'
 import { formatChips } from '../helpers/cards.js'
 import { createFaceCollector } from '../helpers/faceCollector.js'
@@ -204,19 +203,34 @@ function TrackerSession({ sessionId }) {
         </p>
       )}
 
+      {!ended && !hand && (
+        <>
+          {lastHand && (
+            <p className="trackerpage-result" role="status">
+              Hand {lastHand.number}: {resultText(lastHand)}
+            </p>
+          )}
+          <TableSetup
+            key={lastHand?.id ?? 'first'}
+            opponents={opponents}
+            last={lastHand?.setup ?? null}
+            handNumber={session.hands + 1}
+            onStart={beginHand}
+            onAddOpponent={addOpponent}
+            busy={busy}
+          />
+          {session.hands > 0 && (
+            <Link className="trackerpage-link" to={`/sessions/${sessionId}`}>
+              Review this session so far
+            </Link>
+          )}
+        </>
+      )}
+      {!ended && table && <LiveTable key={hand.id} hand={hand} onMyCards={(myCards) => change({ myCards })} busy={busy} />}
+
       {!ended && (
         <div className="trackerpage-layout">
           <div className="trackerpage-side">
-            {table && (
-              <TrackerBoard
-                board={hand.board}
-                myCards={hand.my_cards}
-                seated={hand.setup.seats.includes(ME)}
-                used={[...hand.board, ...shownCards]}
-                onMyCards={(myCards) => change({ myCards })}
-                busy={busy}
-              />
-            )}
             <TrackerCamera
               key="camera"
               collector={collector}
@@ -227,33 +241,8 @@ function TrackerSession({ sessionId }) {
           </div>
 
           <div className="trackerpage-main">
-            {!hand && (
-              <>
-                {lastHand && (
-                  <p className="trackerpage-result" role="status">
-                    Hand {lastHand.number}: {resultText(lastHand)}
-                  </p>
-                )}
-                <TableSetup
-                  key={lastHand?.id ?? 'first'}
-                  opponents={opponents}
-                  last={lastHand?.setup ?? null}
-                  handNumber={session.hands + 1}
-                  onStart={beginHand}
-                  onAddOpponent={addOpponent}
-                  busy={busy}
-                />
-                {session.hands > 0 && (
-                  <Link className="trackerpage-link" to={`/sessions/${sessionId}`}>
-                    Review this session so far
-                  </Link>
-                )}
-              </>
-            )}
-
             {table && (
               <>
-                <TableSeats table={table} />
                 {table.phase === 'betting' && (
                   <ActionForm
                     key={`${hand.id}-${hand.actions.length}-${hand.board.length}`}
