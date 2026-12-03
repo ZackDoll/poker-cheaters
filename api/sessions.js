@@ -1,4 +1,5 @@
 import { sql } from './_lib/db.js'
+import { insightsOut } from './_lib/insights.js'
 import { HttpError, idFrom, route } from './_lib/http.js'
 import { handOut, opponentNames, ownedSession, sessionSummary, withNumbers } from './_lib/tracker.js'
 
@@ -13,9 +14,24 @@ function cleanLabel(value) {
   return label || null
 }
 
+// Everything the stats page needs. It lives here because each file in api/ is one function.
+async function loadInsights(userId) {
+  const sessions = await sql`select * from tracker_sessions where user_id = ${userId} order by created_at`
+  const hands = await sql`
+    select h.* from tracker_hands h join tracker_sessions s on s.id = h.session_id where s.user_id = ${userId}
+  `
+  const actions = await sql`
+    select a.* from tracker_actions a join tracker_sessions s on s.id = a.session_id where s.user_id = ${userId}
+  `
+  return insightsOut(sessions, hands, withNumbers(actions))
+}
+
 export default route({
+  // ?insights: the user's stats across every session.
   // No id: the user's sessions, newest first. With ?id: the whole session, hand by hand.
   async GET({ user, query }) {
+    if (query.insights !== undefined) return loadInsights(user.id)
+
     if (query.id !== undefined) {
       const session = await ownedSession(user.id, idFrom(query.id))
       const hands = await sql`select * from tracker_hands where session_id = ${session.id} order by number`

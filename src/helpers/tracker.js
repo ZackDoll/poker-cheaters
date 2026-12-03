@@ -23,6 +23,10 @@ export async function listSessions() {
   return (await api.get('/sessions')).data
 }
 
+export async function getInsights() {
+  return (await api.get('/sessions', { params: { insights: 1 } })).data
+}
+
 export async function getSession(id) {
   return (await api.get('/sessions', { params: { id } })).data
 }
