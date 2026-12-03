@@ -7,7 +7,7 @@ function HomePage({ user }) {
   return (
     <section className="home-page">
       <h1 className="home-title">{firstName ? `Welcome back, ${firstName}` : 'Poker Cheaters'}</h1>
-      <p className="home-subtitle">Placeholder tagline goes here.</p>
+      <p className="home-subtitle">Log a game hand by hand and get a bluff read on every bet.</p>
       <Link className="home-cta" to="/sessions">Track a game</Link>
     </section>
   )

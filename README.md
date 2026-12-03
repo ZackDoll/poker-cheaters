@@ -74,7 +74,7 @@ To run it locally:
 
 Things to know:
 
-- The estimate is a hand-set rule model, not a trained one. It is not a probability, and the screens say so.
+- The statistics weights were fitted on public hand histories, and the face weighting is hand-set. The estimate is uncalibrated, so it is not a probability, and the screens say so.
 - A bet is scored as a bluff by a simple hand-strength rule (`api/_lib/bluffRule.js`). Agree on it as a team before using the labels for training.
 - Bets an opponent never showed down on stay unscored.
 - Each user sees only their own sessions and opponents.
@@ -86,7 +86,7 @@ The FastAPI service described under Setup (upload prediction endpoints, models, 
 ## Current status
 
 - **Statistics model:** working, using hand-written poker rules.
-- **Card tracker scoring** (`api/_lib/scoring.js`): hand-set rules on the bet and board, plus the face score from the browser, fused as log-odds.
+- **Card tracker scoring** (`api/_lib/scoring.js`): features of the bet and board with weights fitted on public hands, plus the face score from the browser, fused as log-odds.
 - **Facial and speech models:** stubs that don't affect the score. See [AGENTS.md](AGENTS.md) for how to implement them.
 - **Decision model:** a weighted baseline with hand-set weights. Its output is an unvalidated score rather than a true probability, so responses report `calibrated: false`.
 
