@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { getSettings } from '../helpers/settings.js'
 import { CALIBRATION_MS, useFaceRead } from '../helpers/useFaceRead.js'
 import './TrackerCamera.css'
 
@@ -28,7 +29,10 @@ function CameraStage({ collector, onFailure }) {
         return
       }
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false })
+        // "ideal" falls back to another camera if the chosen one has been unplugged.
+        const { cameraId } = getSettings()
+        const constraints = cameraId ? { deviceId: { ideal: cameraId } } : { facingMode: 'user' }
+        const stream = await navigator.mediaDevices.getUserMedia({ video: constraints, audio: false })
         if (run.cancelled) {
           stream.getTracks().forEach((track) => track.stop())
           return

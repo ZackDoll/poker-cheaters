@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import PokerTable from './PokerTable.jsx'
 import SeatPicker from './SeatPicker.jsx'
+import { getSettings } from '../helpers/settings.js'
 import { ME, nextButton, slotsOf } from '../helpers/table.js'
 import './TableSetup.css'
 
@@ -12,10 +13,9 @@ function TableSetup({ opponents, last, handNumber, onStart, onAddOpponent, busy 
   const [slots, setSlots] = useState(() => slotsOf(last).map((id) => (people.some((p) => p.id === id) ? id : null)))
   const [chosenButton, setChosenButton] = useState(null)
   const [picking, setPicking] = useState(null) // Index of the chair being changed.
-  const [blinds, setBlinds] = useState({
-    smallBlind: String(last?.smallBlind ?? 1),
-    bigBlind: String(last?.bigBlind ?? 2),
-    ante: String(last?.ante ?? 0),
+  const [blinds, setBlinds] = useState(() => {
+    const from = last ?? getSettings()
+    return { smallBlind: String(from.smallBlind), bigBlind: String(from.bigBlind), ante: String(from.ante ?? 0) }
   })
 
   const seats = slots.filter(Boolean)

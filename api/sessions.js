@@ -100,7 +100,13 @@ export default route({
     return { id: row.id, label: row.label, ended_at: row.ended_at }
   },
 
+  // ?all: every session and opponent the user has (hands and actions go with them). Otherwise ?id.
   async DELETE({ user, query }) {
+    if (query.all !== undefined) {
+      await sql`delete from tracker_sessions where user_id = ${user.id}`
+      await sql`delete from tracker_opponents where user_id = ${user.id}`
+      return { ok: true }
+    }
     const session = await ownedSession(user.id, idFrom(query.id))
     await sql`delete from tracker_sessions where id = ${session.id}`
     return { ok: true }

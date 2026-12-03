@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import AnimatedNumber from './AnimatedNumber.jsx'
 import { getLikelihoodTone } from '../helpers/format.js'
+import { readText } from '../helpers/settings.js'
 import './BluffReadBadge.css'
 
 // The live bluff read on a bettor. Click it to see why.
@@ -31,7 +32,7 @@ function BluffReadBadge({ read }) {
       >
         <span className="bluffread-label">BLUFF</span>
         <strong className="bluffread-value">
-          <AnimatedNumber value={percent} format={(n) => `${n}%`} />
+          <AnimatedNumber value={percent} format={readText} />
         </strong>
       </button>
       <div className="bluffread-track">

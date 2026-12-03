@@ -23,6 +23,11 @@ export async function listSessions() {
   return (await api.get('/sessions')).data
 }
 
+// Every session and opponent, for good.
+export async function deleteAllData() {
+  return (await api.delete('/sessions', { params: { all: 1 } })).data
+}
+
 export async function getInsights() {
   return (await api.get('/sessions', { params: { insights: 1 } })).data
 }

@@ -5,6 +5,7 @@ import ReadAccuracyBar from '../components/ReadAccuracyBar.jsx'
 import StatTile from '../components/StatTile.jsx'
 import { formatChips, parseCard } from '../helpers/cards.js'
 import { capitalize, formatDateTime, formatPercent, getLikelihoodTone } from '../helpers/format.js'
+import { readText } from '../helpers/settings.js'
 import { describeAction } from '../helpers/table.js'
 import { apiErrorText, getSession } from '../helpers/tracker.js'
 import { useLoad } from '../helpers/useLoad.js'
@@ -104,7 +105,7 @@ function SessionDetailPage() {
                             </span>
                             {percent !== null && (
                               <span className={`session-detail-percent session-detail-tone-${getLikelihoodTone(percent)}`}>
-                                {percent}%
+                                {readText(percent)}
                               </span>
                             )}
                           </div>
