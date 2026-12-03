@@ -2,12 +2,17 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import ActionFeed from '../components/ActionFeed.jsx'
 import ActionForm from '../components/ActionForm.jsx'
+import DealPrompt from '../components/DealPrompt.jsx'
+import HandResult from '../components/HandResult.jsx'
 import PageNotice from '../components/PageNotice.jsx'
 import ShowdownPanel from '../components/ShowdownPanel.jsx'
+import TableSeats from '../components/TableSeats.jsx'
+import TableSetup from '../components/TableSetup.jsx'
 import TrackerBoard from '../components/TrackerBoard.jsx'
 import TrackerCamera from '../components/TrackerCamera.jsx'
-import { STREET_BY_BOARD_SIZE } from '../helpers/cards.js'
+import { formatChips } from '../helpers/cards.js'
 import { createFaceCollector } from '../helpers/faceCollector.js'
+import { ME } from '../helpers/table.js'
 import {
   apiErrorText,
   createOpponent,
@@ -26,8 +31,13 @@ function openHand(session) {
   return [...session.hand_list].reverse().find((hand) => !hand.ended_at) ?? null
 }
 
-// Live tracking for one session: enter the board, log what each opponent does, get a bluff
-// read on every bet, then record any cards shown so those bets are scored.
+const resultText = (hand) =>
+  hand.result
+    ? `${hand.result.winners.map((winner) => `${winner.name} won ${formatChips(winner.amount)}`).join(', ')}.`
+    : 'Ended without a result.'
+
+// Live tracking for one session. Deal a hand, then log each player's action in turn. The server
+// follows the pot, the turn order and the streets, and reads every bet an opponent makes.
 function TrackerSession({ sessionId }) {
   const navigate = useNavigate()
   const [collector] = useState(createFaceCollector)
@@ -36,7 +46,8 @@ function TrackerSession({ sessionId }) {
   const [session, setSession] = useState(null)
   const [opponents, setOpponents] = useState([])
   const [hand, setHand] = useState(null)
-  const [pot, setPot] = useState('')
+  const [lastHand, setLastHand] = useState(null)
+  const [subject, setSubject] = useState('') // Opponent the camera is pointed at.
   const [busy, setBusy] = useState(false)
   const [formError, setFormError] = useState(null)
   const [pageError, setPageError] = useState(null)
@@ -49,6 +60,7 @@ function TrackerSession({ sessionId }) {
         setSession(detail)
         setOpponents(profiles.map((profile) => profile.opponent))
         setHand(openHand(detail))
+        setLastHand(detail.hand_list.filter((h) => h.ended_at).at(-1) ?? null)
         setState({ loading: false, error: null })
       })
       .catch((error) => {
@@ -73,31 +85,20 @@ function TrackerSession({ sessionId }) {
     }
   }, [])
 
-  // Keeps the hand's logged actions when only its cards changed.
-  const mergeHand = (updated) => setHand((current) => ({ ...updated, actions: current?.actions ?? [] }))
-
-  const beginHand = () =>
+  const beginHand = (setup) =>
     run(async () => {
-      const created = await startHand(sessionId)
+      const created = await startHand(sessionId, setup)
       setHand(created)
+      setFormError(null)
       setSession((current) => ({ ...current, hands: created.number }))
-      setPot('')
     })
 
-  const changeBoard = (board) => run(async () => mergeHand(await updateHand(hand.id, { board })))
-  const changeMyCards = (myCards) => run(async () => mergeHand(await updateHand(hand.id, { myCards })))
+  const change = (changes) => run(async () => setHand(await updateHand(hand.id, changes)))
 
-  // Saving the shown hands labels the bets, so reload the hand to get the new verdicts.
-  const showHands = (shown) =>
+  // With winners the pots are paid. Without, the hand stops with no result.
+  const finishHand = (winners) =>
     run(async () => {
-      await updateHand(hand.id, { shown })
-      const detail = await getSession(sessionId)
-      setHand(detail.hand_list.find((h) => h.id === hand.id) ?? null)
-    })
-
-  const finishHand = () =>
-    run(async () => {
-      await updateHand(hand.id, { finish: true })
+      setLastHand(await updateHand(hand.id, { finish: true, winners }))
       setHand(null)
     })
 
@@ -112,26 +113,23 @@ function TrackerSession({ sessionId }) {
     setBusy(true)
     setFormError(null)
     try {
-      const logged = await logAction({
-        handId: hand.id,
-        street: STREET_BY_BOARD_SIZE[hand.board.length],
-        face: collector.summary(),
-        ...fields,
-      })
-      setHand((current) => ({ ...current, actions: [...current.actions, logged] }))
-      return true
+      const face = fields.playerId === subject ? collector.summary() : null
+      setHand(await logAction({ handId: hand.id, face, ...fields }))
     } catch (error) {
       setFormError(apiErrorText(error))
-      return false
     } finally {
       setBusy(false)
     }
   }
 
-  const removeAction = (action) =>
+  // Takes back the newest thing entered: board cards nobody has acted on, or the last action.
+  const undo = () =>
     run(async () => {
-      await deleteAction(action.id)
-      setHand((current) => ({ ...current, actions: current.actions.filter((a) => a.id !== action.id) }))
+      const last = hand.actions.at(-1)
+      const boardIsNewest = hand.board.length > 0 && last.street !== hand.table.street
+      const shorter = hand.board.slice(0, hand.board.length === 3 ? 0 : -1)
+      setHand(boardIsNewest ? await updateHand(hand.id, { board: shorter }) : await deleteAction(last.id))
+      setFormError(null)
     })
 
   async function addOpponent(name) {
@@ -160,11 +158,10 @@ function TrackerSession({ sessionId }) {
   }
 
   const ended = Boolean(session.ended_at)
-  const street = hand ? STREET_BY_BOARD_SIZE[hand.board.length] : null
-  const players = hand
-    ? [...new Map(hand.actions.map((a) => [a.opponent_id, { id: a.opponent_id, name: a.opponent_name }])).values()]
-    : []
-
+  const table = hand?.table
+  const handOver = table?.phase === 'won' || table?.phase === 'showdown'
+  const shownCards = hand ? Object.values(hand.shown).flat() : []
+  const seatedOpponents = table ? table.seats.filter((seat) => seat.id !== ME) : []
   return (
     <div className="trackerpage">
       <header className="trackerpage-header">
@@ -174,8 +171,8 @@ function TrackerSession({ sessionId }) {
         </div>
         <div className="trackerpage-header-actions">
           {hand && (
-            <button className="trackerpage-button" type="button" disabled={busy} onClick={finishHand}>
-              Finish hand
+            <button className="trackerpage-button" type="button" disabled={busy} onClick={() => finishHand()}>
+              End hand early
             </button>
           )}
           {!ended && (
@@ -201,57 +198,108 @@ function TrackerSession({ sessionId }) {
         />
       )}
 
-      {!ended && !hand && (
-        <div className="trackerpage-start">
-          <p className="trackerpage-start-text">
-            {session.hands === 0 ? 'Ready when you are.' : `Hand ${session.hands} is finished.`} Start a hand, then log
-            what each opponent does.
-          </p>
-          <button className="trackerpage-start-button" type="button" disabled={busy} onClick={beginHand}>
-            Start hand {session.hands + 1}
-          </button>
-          <Link className="trackerpage-link" to={`/sessions/${sessionId}`}>
-            Review this session so far
-          </Link>
-        </div>
+      {!ended && hand && !table && (
+        <p className="trackerpage-result">
+          This hand was started before the tracker followed the pot. End it above, then deal a new one.
+        </p>
       )}
 
-      {!ended && hand && (
+      {!ended && (
         <div className="trackerpage-layout">
           <div className="trackerpage-side">
-            <TrackerBoard
-              board={hand.board}
-              myCards={hand.my_cards}
-              onBoard={changeBoard}
-              onMyCards={changeMyCards}
-              busy={busy}
+            {table && (
+              <TrackerBoard
+                board={hand.board}
+                myCards={hand.my_cards}
+                seated={hand.setup.seats.includes(ME)}
+                used={[...hand.board, ...shownCards]}
+                onMyCards={(myCards) => change({ myCards })}
+                busy={busy}
+              />
+            )}
+            <TrackerCamera
+              key="camera"
+              collector={collector}
+              players={opponents}
+              subject={subject}
+              onSubject={setSubject}
             />
-            <TrackerCamera collector={collector} />
           </div>
 
           <div className="trackerpage-main">
-            <ActionForm
-              opponents={opponents}
-              street={street}
-              pot={pot}
-              onPot={setPot}
-              onSubmit={submitAction}
-              onAddOpponent={addOpponent}
-              busy={busy}
-              error={formError}
-            />
-            <section className="trackerpage-feed" aria-label="This hand">
-              <h2 className="trackerpage-subtitle">This hand</h2>
-              <ActionFeed actions={hand.actions} onDelete={removeAction} busy={busy} />
-            </section>
-            <ShowdownPanel
-              players={players}
-              shown={hand.shown}
-              board={hand.board}
-              myCards={hand.my_cards}
-              onShow={showHands}
-              busy={busy}
-            />
+            {!hand && (
+              <>
+                {lastHand && (
+                  <p className="trackerpage-result" role="status">
+                    Hand {lastHand.number}: {resultText(lastHand)}
+                  </p>
+                )}
+                <TableSetup
+                  key={lastHand?.id ?? 'first'}
+                  opponents={opponents}
+                  last={lastHand?.setup ?? null}
+                  handNumber={session.hands + 1}
+                  onStart={beginHand}
+                  onAddOpponent={addOpponent}
+                  busy={busy}
+                />
+                {session.hands > 0 && (
+                  <Link className="trackerpage-link" to={`/sessions/${sessionId}`}>
+                    Review this session so far
+                  </Link>
+                )}
+              </>
+            )}
+
+            {table && (
+              <>
+                <TableSeats table={table} />
+                {table.phase === 'betting' && (
+                  <ActionForm
+                    key={`${hand.id}-${hand.actions.length}-${hand.board.length}`}
+                    table={table}
+                    onSubmit={submitAction}
+                    busy={busy}
+                    error={formError}
+                  />
+                )}
+                {table.phase === 'deal' && (
+                  <DealPrompt
+                    street={table.nextStreet}
+                    used={[...hand.board, ...hand.my_cards, ...shownCards]}
+                    onDeal={(cards) => change({ board: [...hand.board, ...cards] })}
+                    busy={busy}
+                  />
+                )}
+                {handOver && (
+                  <>
+                    <HandResult table={table} onFinish={finishHand} busy={busy} />
+                    <ShowdownPanel
+                      players={seatedOpponents}
+                      shown={hand.shown}
+                      board={hand.board}
+                      myCards={hand.my_cards}
+                      onShow={(shown) => change({ shown })}
+                      busy={busy}
+                    />
+                  </>
+                )}
+                <section className="trackerpage-feed" aria-label="This hand">
+                  <div className="trackerpage-feed-head">
+                    <h2 className="trackerpage-subtitle">This hand</h2>
+                    <button
+                      className="trackerpage-button"
+                      type="button"
+                      disabled={busy || hand.actions.length === 0}
+                      onClick={undo}
+                    >
+                      Undo last
+                    </button>
+                  </div>
+                  <ActionFeed actions={hand.actions} />
+                </section>
+              </>
+            )}
           </div>
         </div>
       )}

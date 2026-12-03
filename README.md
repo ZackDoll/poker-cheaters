@@ -61,10 +61,10 @@ To record what really happened, send `{"was_bluff": true, "outcome_source": "sel
 The app you can run today. One person logs a game, hand by hand, and gets a bluff read on every bet. It runs on Vercel alone: the React frontend plus serverless functions in `api/`, with a Neon Postgres database.
 
 1. **Start a session** on the Track page (`/sessions`).
-2. **Start a hand**, add the board as it comes (flop, turn, river), and optionally your own two cards.
-3. **Log what an opponent did**: pick them, tap fold, check, call, bet or raise, and enter the bet and pot sizes. Bets and raises come back with a bluff estimate and the top reasons behind it.
-4. **Optional face read:** turn the camera on, calibrate the player's relaxed face for 10 seconds, and each bet you log carries their recent expression changes. The video is processed in your browser and never recorded or uploaded; only derived scores are sent.
-5. **Enter the cards they show** at showdown. That is what labels each of their bets as a bluff or a value bet, and fills their profile (bluff rate, how readable they are, and the tells that showed up).
+2. **Seat the table**: list the players clockwise (including you), mark the button, set the blinds, and deal. After that the button moves by itself each hand.
+3. **Log each action in turn.** The tracker knows whose turn it is, what they owe and what is in the pot, so you only enter bet sizes. It asks for the flop, turn and river when the betting closes, and handles all-ins and side pots. An opponent's bets and raises come back with a bluff estimate and the top reasons behind it.
+4. **Optional face read:** turn the camera on, choose who it is pointed at, calibrate their relaxed face for 10 seconds, and each bet they make carries their recent expression changes. The video is processed in your browser and never recorded or uploaded; only derived scores are sent.
+5. **Pay the pot.** At the end of the hand, enter any cards that were shown and confirm who won. The pot resets for the next hand. Shown cards are what matters for the reads: that is what labels each of their bets as a bluff or a value bet, and fills their profile (bluff rate, how readable they are, and the tells that showed up).
 
 To run it locally:
 
@@ -78,6 +78,7 @@ Things to know:
 - A bet is scored as a bluff by a simple hand-strength rule (`api/_lib/bluffRule.js`). Agree on it as a team before using the labels for training.
 - Bets an opponent never showed down on stay unscored.
 - Each user sees only their own sessions and opponents.
+- Stack sizes aren't tracked, so mark a bet or call as all in yourself. Straddles aren't supported.
 
 ## The prediction backend (not currently used)
 

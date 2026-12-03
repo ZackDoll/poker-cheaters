@@ -41,12 +41,6 @@
   border-radius: 8px;
 }
 
-.trackerboard-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
 .trackerboard-mine {
   display: flex;
   flex-direction: column;
@@ -76,12 +70,6 @@
 
 .trackerboard-button:hover:not(:disabled) {
   border-color: var(--tell-gold);
-}
-
-.trackerboard-primary {
-  border-color: var(--tell-gold);
-  background: var(--tell-gold);
-  color: #0b1411;
 }
 
 .trackerboard-button:disabled {

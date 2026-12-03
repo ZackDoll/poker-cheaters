@@ -102,9 +102,10 @@ function CameraStage({ collector, onFailure }) {
   )
 }
 
-// Optional webcam read. Point it at the player you are logging, calibrate while they look
-// relaxed, and each bet or raise you log carries the recent expression-change score with it.
-function TrackerCamera({ collector }) {
+// Optional webcam read. Choose who it is pointed at and calibrate while they look relaxed. Only
+// that player's actions carry the expression-change score. Changing the player starts a new
+// calibration, because the baseline belongs to one face.
+function TrackerCamera({ collector, players, subject, onSubject }) {
   const [on, setOn] = useState(false)
   const [error, setError] = useState(null)
 
@@ -125,11 +126,23 @@ function TrackerCamera({ collector }) {
         <span className={`trackercamera-badge ${on ? 'trackercamera-badge-on' : ''}`}>{on ? 'ON' : 'OFF'}</span>
       </header>
 
-      {on ? (
-        <CameraStage collector={collector} onFailure={fail} />
+      <label className="trackercamera-field">
+        Who is on camera?
+        <select className="trackercamera-select" value={subject} onChange={(event) => onSubject(event.target.value)}>
+          <option value="">Choose a player</option>
+          {players.map((player) => (
+            <option key={player.id} value={player.id}>
+              {player.name}
+            </option>
+          ))}
+        </select>
+      </label>
+
+      {on && subject ? (
+        <CameraStage key={subject} collector={collector} onFailure={fail} />
       ) : (
         <p className="trackercamera-note">
-          Optional. Turn it on to add the player’s expression changes to each bet read. You can log hands without it.
+          Optional. Choose a player and turn it on to add their expression changes to their bet reads. You can log hands without it.
         </p>
       )}
       {error && (
@@ -138,7 +151,7 @@ function TrackerCamera({ collector }) {
         </p>
       )}
 
-      <button className={`trackercamera-button ${on ? 'trackercamera-stop' : ''}`} type="button" onClick={toggle}>
+      <button className={`trackercamera-button ${on ? 'trackercamera-stop' : ''}`} type="button" disabled={!on && !subject} onClick={toggle}>
         {on ? 'Turn camera off' : 'Turn camera on'}
       </button>
       <p className="trackercamera-note">

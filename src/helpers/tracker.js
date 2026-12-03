@@ -39,16 +39,18 @@ export async function deleteSession(id) {
   return (await api.delete('/sessions', { params: { id } })).data
 }
 
-export async function startHand(sessionId) {
-  return (await api.post('/hands', { sessionId })).data
+// setup: { seats, button, smallBlind, bigBlind, ante }. This and the calls below that change a
+// hand all return the whole hand, with the pot and whose turn it is in hand.table.
+export async function startHand(sessionId, setup) {
+  return (await api.post('/hands', { sessionId, ...setup })).data
 }
 
-// changes: { board?, myCards?, shown?, finish? }
+// changes: { board?, myCards?, shown?, finish?, winners? }
 export async function updateHand(id, changes) {
   return (await api.patch('/hands', changes, { params: { id } })).data
 }
 
-// action: { handId, opponentId, street, action, betSize, potSize, activePlayers, position, face }
+// action: { handId, playerId, action, amount, allIn, face }
 export async function logAction(action) {
   return (await api.post('/actions', action)).data
 }

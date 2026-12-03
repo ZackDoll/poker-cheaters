@@ -1,0 +1,35 @@
+.dealprompt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px;
+  border: 1px solid var(--tell-gold);
+  border-radius: 20px;
+  background: var(--tell-surface);
+}
+
+.dealprompt-text {
+  margin: 0;
+}
+
+.dealprompt-button {
+  padding: 12px 22px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--tell-gold);
+  color: var(--tell-bg);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.dealprompt-button:hover:not(:disabled) {
+  background: var(--tell-gold-hover);
+}
+
+.dealprompt-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

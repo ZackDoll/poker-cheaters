@@ -6,7 +6,7 @@ import './ShowdownPanel.css'
 
 // Record the cards an opponent turned over. That is what scores their bets: once both cards
 // are in, each bet or raise they made this hand is labelled bluff or value.
-// players: the opponents who acted this hand. shown: { opponentId: [card, card] }.
+// players: the opponents dealt into this hand. shown: { opponentId: [card, card] }.
 function ShowdownPanel({ players, shown, board, myCards, onShow, busy }) {
   const [picking, setPicking] = useState(null) // opponent being entered
 

@@ -1,6 +1,6 @@
 import { sql } from './_lib/db.js'
 import { HttpError, idFrom, route } from './_lib/http.js'
-import { actionOut, handOut, ownedSession, sessionSummary, withNumbers } from './_lib/tracker.js'
+import { handOut, opponentNames, ownedSession, sessionSummary, withNumbers } from './_lib/tracker.js'
 
 const MAX_LABEL = 100
 const LIST_LIMIT = 50
@@ -19,19 +19,20 @@ export default route({
     if (query.id !== undefined) {
       const session = await ownedSession(user.id, idFrom(query.id))
       const hands = await sql`select * from tracker_hands where session_id = ${session.id} order by number`
-      const rows = await sql`
-        select a.*, o.name as opponent_name from tracker_actions a
-        join tracker_opponents o on o.id = a.opponent_id
-        where a.session_id = ${session.id}
-        order by a.created_at
-      `
-      const actions = withNumbers(rows)
+      const rows = await sql`select * from tracker_actions where session_id = ${session.id} order by created_at`
+      const names = await opponentNames(user.id)
+      // The stats are about opponents, so the user's own actions are left out of them.
+      const actions = withNumbers(rows.filter((a) => a.opponent_id !== null)).map((a) => ({
+        ...a,
+        opponent_name: names.get(a.opponent_id),
+      }))
       return {
         ...sessionSummary(session, hands.length, actions),
         hand_list: hands.map((hand) =>
           handOut(
             hand,
-            rows.filter((a) => a.hand_id === hand.id).map(actionOut),
+            rows.filter((a) => a.hand_id === hand.id),
+            names,
           ),
         ),
       }

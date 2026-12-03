@@ -1,181 +1,141 @@
 import { useState } from 'react'
+import { formatChips } from '../helpers/cards.js'
 import { capitalize } from '../helpers/format.js'
+import { ME } from '../helpers/table.js'
 import './ActionForm.css'
 
-const ACTIONS = ['fold', 'check', 'call', 'bet', 'raise']
-const POSITIONS = [
-  ['early', 'Early'],
-  ['middle', 'Middle'],
-  ['late', 'Late'],
+const POT_SIZES = [
+  ['⅓ pot', 1 / 3],
+  ['½ pot', 1 / 2],
+  ['¾ pot', 3 / 4],
+  ['Pot', 1],
 ]
 
-// Logs what one opponent just did. onSubmit gets the action fields and returns a promise.
-// pot is the last pot size entered, kept so you only retype it when it changes.
-function ActionForm({ opponents, street, pot, onPot, onSubmit, onAddOpponent, busy, error }) {
-  const [opponentId, setOpponentId] = useState('')
-  const [action, setAction] = useState('bet')
-  const [betSize, setBetSize] = useState('')
-  const [activePlayers, setActivePlayers] = useState('')
-  const [position, setPosition] = useState('')
-  const [newName, setNewName] = useState('')
-  const [addError, setAddError] = useState(null)
+// Suggested totals for a bet or raise. A pot-sized raise counts the call first.
+function suggestions({ currentBet, toCall, pot, minRaiseTo }) {
+  const unit = [currentBet, toCall, pot, minRaiseTo].every(Number.isInteger) ? 1 : 100
+  const round = (value) => Math.round(value * unit) / unit
+  const options = POT_SIZES.map(([label, share]) => [label, round(currentBet + (pot + toCall) * share)])
+  return [['Min', minRaiseTo], ...options.filter(([, amount]) => amount > minRaiseTo)]
+}
 
-  const needsBet = action === 'call' || action === 'bet' || action === 'raise'
-  const needsPot = action === 'bet' || action === 'raise'
-  const selected = opponents.some((o) => o.id === opponentId) ? opponentId : (opponents[0]?.id ?? '')
+// Logs what the player whose turn it is did. The table says who that is, what they owe and what
+// they can do. Remount it (with a key) for each turn so nothing carries over.
+// onSubmit gets { playerId, action, amount, allIn }.
+function ActionForm({ table, onSubmit, busy, error }) {
+  const [sizing, setSizing] = useState(null) // 'bet' | 'raise' | 'call' (a short all-in call) | null
+  const [amount, setAmount] = useState('')
+  const [allIn, setAllIn] = useState(false)
 
-  async function submit(event) {
-    event.preventDefault()
-    const logged = await onSubmit({
-      opponentId: selected,
-      action,
-      betSize: needsBet ? Number(betSize) : 0,
-      potSize: needsPot ? Number(pot) : 0,
-      activePlayers: Number(activePlayers) || null,
-      position: street === 'preflop' && position ? position : null,
-    })
-    if (logged) setBetSize('')
+  const { toAct, toCall, legal } = table
+  const actor = table.seats.find((seat) => seat.id === toAct)
+  const aggressive = legal.find((name) => name === 'bet' || name === 'raise')
+  const send = (action, size = 0, shoved = false) => onSubmit({ playerId: toAct, action, amount: size, allIn: shoved })
+
+  function open(name) {
+    setSizing(name)
+    setAmount('')
+    setAllIn(name === 'call')
   }
 
-  async function addOpponent(event) {
+  function submit(event) {
     event.preventDefault()
-    setAddError(null)
-    const created = await onAddOpponent(newName)
-    if (created.error) {
-      setAddError(created.error)
-      return
-    }
-    setOpponentId(created.id)
-    setNewName('')
+    send(sizing, Number(amount), allIn)
   }
+
+  const amountLabel = { bet: 'Bet', raise: 'Raised to (total this street)', call: 'Chips they called with' }[sizing]
 
   return (
     <section className="actionform" aria-label="Log an action">
-      <h2 className="actionform-title">What did they do?</h2>
+      <header className="actionform-header">
+        <h2 className="actionform-title">{toAct === ME ? 'Your turn' : `${actor.name}’s turn`}</h2>
+        <span className="actionform-label">
+          {capitalize(table.street)}
+          {toCall > 0 && ` · ${formatChips(toCall)} to call`}
+        </span>
+      </header>
 
-      <div className="actionform-field">
-        <span className="actionform-label">Opponent</span>
-        <div className="actionform-chips" role="radiogroup" aria-label="Opponent">
-          {opponents.map((opponent) => (
-            <button
-              key={opponent.id}
-              type="button"
-              role="radio"
-              aria-checked={opponent.id === selected}
-              className={`actionform-chip ${opponent.id === selected ? 'actionform-chip-on' : ''}`}
-              onClick={() => setOpponentId(opponent.id)}
-            >
-              {opponent.name}
-            </button>
-          ))}
-        </div>
-        <form className="actionform-add" onSubmit={addOpponent}>
-          <input
-            className="actionform-input"
-            value={newName}
-            onChange={(event) => setNewName(event.target.value)}
-            placeholder={opponents.length ? 'Add another opponent' : 'Add your first opponent'}
-            aria-label="New opponent name"
-            maxLength={60}
-          />
-          <button className="actionform-add-button" type="submit" disabled={!newName.trim()}>
-            Add
+      <div className="actionform-buttons">
+        <button className="actionform-action" type="button" disabled={busy} onClick={() => send('fold')}>
+          Fold
+        </button>
+        {legal.includes('check') && (
+          <button className="actionform-action" type="button" disabled={busy} onClick={() => send('check')}>
+            Check
           </button>
-        </form>
-        {addError && (
-          <p className="actionform-error" role="alert">
-            {addError}
-          </p>
+        )}
+        {legal.includes('call') && (
+          <button className="actionform-action" type="button" disabled={busy} onClick={() => send('call', toCall)}>
+            Call {formatChips(toCall)}
+          </button>
+        )}
+        {aggressive && (
+          <button
+            className={`actionform-action ${sizing === aggressive ? 'actionform-action-on' : ''}`}
+            type="button"
+            disabled={busy}
+            aria-expanded={sizing === aggressive}
+            onClick={() => open(aggressive)}
+          >
+            {capitalize(aggressive)}
+          </button>
+        )}
+        {legal.includes('call') && (
+          <button
+            className={`actionform-action ${sizing === 'call' ? 'actionform-action-on' : ''}`}
+            type="button"
+            disabled={busy}
+            aria-expanded={sizing === 'call'}
+            onClick={() => open('call')}
+          >
+            Call all in
+          </button>
         )}
       </div>
 
-      <form className="actionform-fields" onSubmit={submit}>
-        <div className="actionform-field">
-          <span className="actionform-label">Action · {capitalize(street)}</span>
-          <div className="actionform-chips" role="radiogroup" aria-label="Action">
-            {ACTIONS.map((name) => (
-              <button
-                key={name}
-                type="button"
-                role="radio"
-                aria-checked={name === action}
-                className={`actionform-chip ${name === action ? 'actionform-chip-on' : ''}`}
-                onClick={() => setAction(name)}
-              >
-                {capitalize(name)}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="actionform-row">
-          {needsBet && (
-            <label className="actionform-field">
-              <span className="actionform-label">{action === 'call' ? 'Called' : 'Bet size'}</span>
-              <input
-                className="actionform-input"
-                type="number"
-                inputMode="decimal"
-                min="0"
-                step="any"
-                value={betSize}
-                onChange={(event) => setBetSize(event.target.value)}
-                required
-              />
-            </label>
-          )}
-          {needsPot && (
-            <label className="actionform-field">
-              <span className="actionform-label">Pot before the bet</span>
-              <input
-                className="actionform-input"
-                type="number"
-                inputMode="decimal"
-                min="0"
-                step="any"
-                value={pot}
-                onChange={(event) => onPot(event.target.value)}
-                required
-              />
-            </label>
+      {sizing && (
+        <form className="actionform-fields" onSubmit={submit}>
+          {sizing !== 'call' && (
+            <div className="actionform-chips">
+              {suggestions(table).map(([label, size]) => (
+                <button className="actionform-chip" key={label} type="button" onClick={() => setAmount(String(size))}>
+                  {label} · {formatChips(size)}
+                </button>
+              ))}
+            </div>
           )}
           <label className="actionform-field">
-            <span className="actionform-label">Players in</span>
+            <span className="actionform-label">{amountLabel}</span>
             <input
               className="actionform-input"
               type="number"
-              inputMode="numeric"
-              min="2"
-              max="10"
-              placeholder="2"
-              value={activePlayers}
-              onChange={(event) => setActivePlayers(event.target.value)}
+              inputMode="decimal"
+              min="0"
+              max={sizing === 'call' ? toCall : undefined}
+              step="any"
+              value={amount}
+              onChange={(event) => setAmount(event.target.value)}
+              autoFocus
+              required
             />
           </label>
-          {street === 'preflop' && (
-            <label className="actionform-field">
-              <span className="actionform-label">Position</span>
-              <select className="actionform-input" value={position} onChange={(event) => setPosition(event.target.value)}>
-                <option value="">Not sure</option>
-                {POSITIONS.map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
+          {sizing !== 'call' && (
+            <label className="actionform-check">
+              <input type="checkbox" checked={allIn} onChange={(event) => setAllIn(event.target.checked)} />
+              This puts {toAct === ME ? 'you' : 'them'} all in
             </label>
           )}
-        </div>
+          <button className="actionform-submit" type="submit" disabled={busy}>
+            {busy ? 'Logging…' : `Log ${sizing}`}
+          </button>
+        </form>
+      )}
 
-        {error && (
-          <p className="actionform-error" role="alert">
-            {error}
-          </p>
-        )}
-        <button className="actionform-submit" type="submit" disabled={busy || !selected}>
-          {busy ? 'Logging…' : 'Log action'}
-        </button>
-      </form>
+      {error && (
+        <p className="actionform-error" role="alert">
+          {error}
+        </p>
+      )}
     </section>
   )
 }

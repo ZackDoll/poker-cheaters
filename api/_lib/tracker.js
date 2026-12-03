@@ -1,6 +1,7 @@
 // Shared by the tracker endpoints: row-to-JSON shapes, ownership checks and the stats maths.
 import { sql } from './db.js'
 import { HttpError } from './http.js'
+import { ME, knownWinners, replay } from './table.js'
 
 const BLUFF_THRESHOLD = 0.5
 const TOP_ITEMS = 5
@@ -14,7 +15,7 @@ export function actionOut(row) {
     id: row.id,
     hand_id: row.hand_id,
     opponent_id: row.opponent_id,
-    opponent_name: row.opponent_name,
+    opponent_name: row.opponent_id === null ? 'You' : row.opponent_name,
     street: row.street,
     action: row.action,
     bet_size: Number(row.bet_size),
@@ -22,13 +23,38 @@ export function actionOut(row) {
     probability: row.probability === null ? null : Number(row.probability),
     reasons: row.reasons ?? [],
     tells: row.tells ?? [],
+    all_in: Boolean(row.all_in),
     has_face: Boolean(row.face),
     was_bluff: row.was_bluff,
     created_at: row.created_at,
   }
 }
 
-export function handOut(row, actions = []) {
+// Stored actions in the shape the table engine replays. An action with no opponent is the user's.
+export const tableActions = (rows) =>
+  rows.map((row) => ({
+    playerId: row.opponent_id ?? ME,
+    street: row.street,
+    action: row.action,
+    amount: Number(row.bet_size),
+    allIn: Boolean(row.all_in),
+  }))
+
+const seatName = (id, names) => (id === ME ? 'You' : (names.get(id) ?? 'Removed player'))
+
+// Where the hand stands, with a name on each seat. Null for hands logged before seats were kept.
+function tableOut(hand, rows, names) {
+  if (!hand.setup) return null
+  const table = replay(hand.setup, tableActions(rows), hand.board)
+  return {
+    ...table,
+    seats: table.seats.map((seat) => ({ ...seat, name: seatName(seat.id, names) })),
+    known_winners: knownWinners(table.pots, hand.board, { ...hand.shown, [ME]: hand.my_cards }),
+  }
+}
+
+// rows are the hand's action rows, oldest first. names maps opponent ids to names.
+export function handOut(row, rows, names) {
   return {
     id: row.id,
     session_id: row.session_id,
@@ -38,8 +64,26 @@ export function handOut(row, actions = []) {
     shown: row.shown ?? {},
     created_at: row.created_at,
     ended_at: row.ended_at,
-    actions,
+    setup: row.setup ?? null,
+    result: row.result
+      ? { ...row.result, winners: row.result.winners.map((winner) => ({ ...winner, name: seatName(winner.id, names) })) }
+      : null,
+    table: row.ended_at ? null : tableOut(row, rows, names),
+    actions: rows.map((action) => actionOut({ ...action, opponent_name: names.get(action.opponent_id) })),
   }
+}
+
+export async function opponentNames(userId) {
+  const rows = await sql`select id, name from tracker_opponents where user_id = ${userId}`
+  return new Map(rows.map((row) => [row.id, row.name]))
+}
+
+export const handActions = (handId) => sql`select * from tracker_actions where hand_id = ${handId} order by created_at`
+
+// The full hand as the tracker shows it. Every change to a hand answers with this.
+export async function loadHand(userId, handId) {
+  const [hand, rows, names] = await Promise.all([ownedHand(userId, handId), handActions(handId), opponentNames(userId)])
+  return handOut(hand, rows, names)
 }
 
 // --- Ownership ---------------------------------------------------------------------------

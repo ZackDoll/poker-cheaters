@@ -1,0 +1,71 @@
+.handresult {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 20px;
+  border: 1px solid var(--tell-gold);
+  border-radius: 20px;
+  background: var(--tell-surface);
+}
+
+.handresult-title {
+  margin: 0;
+  font-family: 'Bricolage Grotesque', sans-serif;
+  font-size: 20px;
+}
+
+.handresult-text {
+  margin: 0;
+  font-size: 14px;
+  color: var(--tell-muted);
+}
+
+.handresult-pot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.handresult-players {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.handresult-player {
+  padding: 8px 14px;
+  border: 1px solid var(--tell-outline);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--tell-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.handresult-player:disabled {
+  cursor: default;
+}
+
+.handresult-winner {
+  border-color: var(--tell-gold);
+  color: var(--tell-gold);
+  font-weight: 700;
+}
+
+.handresult-finish {
+  padding: 12px 22px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--tell-gold);
+  color: var(--tell-bg);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.handresult-finish:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

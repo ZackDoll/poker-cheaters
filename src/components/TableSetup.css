@@ -1,0 +1,148 @@
+.tablesetup {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 24px;
+  border: 1px solid var(--tell-border);
+  border-radius: 20px;
+  background: var(--tell-surface);
+}
+
+.tablesetup-title {
+  margin: 0;
+  font-family: 'Bricolage Grotesque', sans-serif;
+  font-size: 22px;
+}
+
+.tablesetup-text {
+  margin: 0;
+  color: var(--tell-muted);
+}
+
+.tablesetup-seats {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tablesetup-seat {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--tell-border);
+  border-radius: 12px;
+  background: var(--tell-section);
+}
+
+.tablesetup-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+.tablesetup-dealer,
+.tablesetup-chip {
+  padding: 8px 14px;
+  border: 1px solid var(--tell-outline);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--tell-text);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.tablesetup-dealer-on {
+  border-color: var(--tell-gold);
+  color: var(--tell-gold);
+}
+
+.tablesetup-icon {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border: 1px solid var(--tell-border);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--tell-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.tablesetup-dealer:hover,
+.tablesetup-chip:hover:not(:disabled),
+.tablesetup-icon:hover:not(:disabled) {
+  border-color: var(--tell-gold);
+}
+
+.tablesetup-away {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tablesetup-add {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  max-width: 420px;
+}
+
+.tablesetup-blinds {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 12px;
+  width: 100%;
+}
+
+.tablesetup-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--tell-muted);
+}
+
+.tablesetup-input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--tell-border);
+  border-radius: 10px;
+  background: var(--tell-bg);
+  color: var(--tell-text);
+  font: inherit;
+}
+
+.tablesetup-error {
+  margin: 0;
+  font-size: 14px;
+  color: var(--tell-coral);
+}
+
+.tablesetup-start {
+  padding: 14px 28px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--tell-gold);
+  color: var(--tell-bg);
+  font: inherit;
+  font-size: 17px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.tablesetup-start:hover:not(:disabled) {
+  background: var(--tell-gold-hover);
+}
+
+.tablesetup button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}

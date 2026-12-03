@@ -68,43 +68,15 @@
   color: var(--tell-coral);
 }
 
-.trackerpage-start {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 16px;
-  padding: 32px;
-  border: 1px solid var(--tell-border);
-  border-radius: 20px;
-  background: var(--tell-surface);
-}
-
-.trackerpage-start-text {
+.trackerpage-result {
   margin: 0;
-  max-width: 520px;
   font-size: 18px;
-  color: var(--tell-muted);
 }
 
-.trackerpage-start-button {
-  padding: 14px 28px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--tell-gold);
-  color: #0b1411;
-  font: inherit;
-  font-size: 17px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.trackerpage-start-button:hover:not(:disabled) {
-  background: var(--tell-gold-hover);
-}
-
-.trackerpage-start-button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+.trackerpage-feed-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
 
 .trackerpage-link {

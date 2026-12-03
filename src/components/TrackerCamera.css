@@ -89,6 +89,23 @@
   color: var(--tell-coral);
 }
 
+.trackercamera-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--tell-muted);
+}
+
+.trackercamera-select {
+  padding: 10px 12px;
+  border: 1px solid var(--tell-border);
+  border-radius: 10px;
+  background: var(--tell-bg);
+  color: var(--tell-text);
+  font: inherit;
+}
+
 .trackercamera-progress {
   width: 100%;
   accent-color: var(--tell-gold);

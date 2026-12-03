@@ -1,13 +1,11 @@
-import { BOARD_SIZE, STREETS } from './_lib/cards.js'
 import { sql } from './_lib/db.js'
 import { HttpError, idFrom, route } from './_lib/http.js'
 import { scoreBet } from './_lib/scoring.js'
-import { actionOut, ownedHand, ownedOpponent } from './_lib/tracker.js'
+import { ME, actionProblem, cents, positionOf, replay } from './_lib/table.js'
+import { handActions, loadHand, ownedHand, ownedOpponent, tableActions } from './_lib/tracker.js'
 
 const ACTIONS = ['fold', 'check', 'call', 'bet', 'raise']
-const POSITIONS = ['early', 'middle', 'late']
 const MAX_CHIPS = 1_000_000_000
-const MAX_PLAYERS = 10
 const MAX_FACE_DEVIATIONS = 60
 
 const isNumber = (value) => typeof value === 'number' && Number.isFinite(value)
@@ -15,7 +13,7 @@ const isNumber = (value) => typeof value === 'number' && Number.isFinite(value)
 function chips(value, label) {
   if (value === undefined || value === null || value === '') return 0
   if (!isNumber(value) || value < 0 || value > MAX_CHIPS) throw new HttpError(400, `Invalid ${label}`)
-  return value
+  return cents(value)
 }
 
 // The browser sends only derived scores. Anything malformed is dropped, not trusted.
@@ -33,43 +31,36 @@ function cleanFace(face) {
 }
 
 export default route({
-  // Logs what an opponent just did. Bets and raises come back with a bluff estimate.
+  // Logs what the player whose turn it is just did: { handId, playerId, action, amount, allIn, face }.
+  // The street, pot, players left and position all come from replaying the hand. An opponent's
+  // bets and raises get a bluff estimate; the user's own actions ('me') only move the pot.
   async POST({ user, body, res }) {
     const hand = await ownedHand(user.id, idFrom(body.handId, 'hand id'))
-    const opponent = await ownedOpponent(user.id, idFrom(body.opponentId, 'opponent id'))
+    const isMe = body.playerId === ME
+    const opponent = isMe ? null : await ownedOpponent(user.id, idFrom(body.playerId, 'player id'))
     if (hand.ended_at) throw new HttpError(409, 'This hand is finished')
-
-    if (!STREETS.includes(body.street)) throw new HttpError(400, 'Invalid street')
+    if (!hand.setup) throw new HttpError(409, 'This hand was started before seats were tracked. End it and start a new one')
     if (!ACTIONS.includes(body.action)) throw new HttpError(400, 'Invalid action')
-    const aggressive = body.action === 'bet' || body.action === 'raise'
-    // potSize is the pot before this bet. For a raise, betSize is the total they raised to
-    // (not the extra on top); the training export makes the same assumption.
-    const betSize = chips(body.betSize, 'bet size')
-    const potSize = chips(body.potSize, 'pot size')
-    if (body.action === 'call' && betSize === 0) throw new HttpError(400, 'Enter how much they called')
-    if (aggressive && (betSize === 0 || potSize === 0)) throw new HttpError(400, 'Enter the bet size and the pot size')
 
-    // The board showing on this street, so postflop reads have something to read.
-    const board = hand.board.slice(0, BOARD_SIZE[body.street])
-    if (board.length !== BOARD_SIZE[body.street]) {
-      throw new HttpError(409, `Enter the ${body.street} cards before logging this action`)
-    }
+    const { action } = body
+    const aggressive = action === 'bet' || action === 'raise'
+    // For a bet or raise this is the street total they bet or raised to, not the extra on top,
+    // and the pot is the pot before it. The training export makes the same assumption.
+    const betSize = aggressive || action === 'call' ? chips(body.amount, 'amount') : 0
+    const allIn = betSize > 0 && body.allIn === true
 
-    const activePlayers = body.activePlayers ?? null
-    if (activePlayers !== null && !(Number.isInteger(activePlayers) && activePlayers >= 2 && activePlayers <= MAX_PLAYERS)) {
-      throw new HttpError(400, 'Players still in must be between 2 and 10')
-    }
-    const position = body.position ?? null
-    if (position !== null && !POSITIONS.includes(position)) throw new HttpError(400, 'Invalid position')
+    const rows = await handActions(hand.id)
+    const table = replay(hand.setup, tableActions(rows), hand.board)
+    const playerId = isMe ? ME : opponent.id
+    const problem = actionProblem(table, { playerId, action, amount: betSize, allIn })
+    if (problem) throw new HttpError(409, problem)
 
-    const face = cleanFace(body.face)
+    const { street, pot } = table
+    const activePlayers = table.live.length
+    const position = street === 'preflop' ? positionOf(hand.setup, playerId) : null
+    const face = isMe ? null : cleanFace(body.face)
     let scored = { probability: null, reasons: [], tells: [], version: null }
-    if (aggressive) {
-      const prior = await sql`
-        select street, action from tracker_actions
-        where hand_id = ${hand.id} and opponent_id = ${opponent.id}
-        order by created_at
-      `
+    if (aggressive && !isMe) {
       // Their record from earlier hands only, so this hand's own showdown can't feed its read.
       const [history] = await sql`
         select count(*)::int as labeled, count(*) filter (where was_bluff)::int as bluffs
@@ -78,14 +69,14 @@ export default route({
       `
       scored = scoreBet(
         {
-          street: body.street,
-          action: body.action,
-          board,
+          street,
+          action,
+          board: hand.board,
           betSize,
-          potSize,
-          activePlayers: activePlayers ?? 2,
+          potSize: pot,
+          activePlayers,
           position,
-          priorActions: prior,
+          priorActions: rows.filter((row) => row.opponent_id === opponent.id),
           myCards: hand.my_cards,
           history,
         },
@@ -93,30 +84,36 @@ export default route({
       )
     }
 
-    const [row] = await sql`
+    await sql`
       insert into tracker_actions
         (hand_id, session_id, opponent_id, street, action, bet_size, pot_size, active_players, position,
-         board, face, probability, reasons, tells, score_version)
+         all_in, board, face, probability, reasons, tells, score_version)
       values
-        (${hand.id}, ${hand.session_id}, ${opponent.id}, ${body.street}, ${body.action}, ${betSize}, ${potSize},
-         ${activePlayers}, ${position}, ${JSON.stringify(board)}::jsonb,
+        (${hand.id}, ${hand.session_id}, ${opponent?.id ?? null}, ${street}, ${action}, ${betSize}, ${pot},
+         ${activePlayers}, ${position}, ${allIn}, ${JSON.stringify(hand.board)}::jsonb,
          ${face ? JSON.stringify(face) : null}::jsonb, ${scored.probability},
          ${JSON.stringify(scored.reasons)}::jsonb, ${JSON.stringify(scored.tells)}::jsonb, ${scored.version})
-      returning *
     `
     res.statusCode = 201
-    return actionOut({ ...row, opponent_name: opponent.name })
+    return loadHand(user.id, hand.id)
   },
 
-  // Removes a mistaken entry.
+  // Takes back the last action of an open hand. Only the last one, because everything after an
+  // earlier action depends on it.
   async DELETE({ user, query }) {
     const id = idFrom(query.id)
-    const rows = await sql`
-      delete from tracker_actions a using tracker_sessions s
-      where a.id = ${id} and s.id = a.session_id and s.user_id = ${user.id}
-      returning a.id
+    const [action] = await sql`
+      select a.hand_id, a.board from tracker_actions a
+      join tracker_sessions s on s.id = a.session_id
+      where a.id = ${id} and s.user_id = ${user.id}
     `
-    if (rows.length === 0) throw new HttpError(404, 'Action not found')
-    return { ok: true }
+    if (!action) throw new HttpError(404, 'Action not found')
+    const hand = await ownedHand(user.id, action.hand_id)
+    if (hand.ended_at) throw new HttpError(409, 'This hand is finished')
+    const rows = await handActions(hand.id)
+    if (rows[rows.length - 1].id !== id) throw new HttpError(409, 'Only the last action can be undone')
+    if (hand.board.length > action.board.length) throw new HttpError(409, 'Take back the newest board cards first')
+    await sql`delete from tracker_actions where id = ${id}`
+    return loadHand(user.id, hand.id)
   },
 })

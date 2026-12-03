@@ -5,19 +5,16 @@ import ReadAccuracyBar from '../components/ReadAccuracyBar.jsx'
 import StatTile from '../components/StatTile.jsx'
 import { formatChips, parseCard } from '../helpers/cards.js'
 import { capitalize, formatDateTime, formatPercent, getLikelihoodTone } from '../helpers/format.js'
+import { describeAction } from '../helpers/table.js'
 import { apiErrorText, getSession } from '../helpers/tracker.js'
 import { useLoad } from '../helpers/useLoad.js'
 import { verdictOf } from '../helpers/verdict.js'
 import './SessionDetailPage.css'
 
-const NO_SIZE = { fold: 'folded', check: 'checked' }
-
-function describe(action) {
-  const size = formatChips(action.bet_size)
-  if (action.action === 'bet') return `bet ${size} into ${formatChips(action.pot_size)}`
-  if (action.action === 'raise') return `raised to ${size}`
-  if (action.action === 'call') return `called ${size}`
-  return NO_SIZE[action.action]
+function handStatus(hand) {
+  if (!hand.ended_at) return 'In progress'
+  if (!hand.result) return 'Finished'
+  return hand.result.winners.map((winner) => `${winner.name} won ${formatChips(winner.amount)}`).join(' · ')
 }
 
 function SessionDetailPage() {
@@ -82,7 +79,7 @@ function SessionDetailPage() {
               <li className="session-detail-hand" key={hand.id}>
                 <div className="session-detail-hand-head">
                   <strong>Hand {hand.number}</strong>
-                  <span className="session-detail-hand-pot">{hand.ended_at ? 'Finished' : 'In progress'}</span>
+                  <span className="session-detail-hand-pot">{handStatus(hand)}</span>
                 </div>
                 {hand.board.length > 0 && (
                   <div className="session-detail-board">
@@ -103,7 +100,7 @@ function SessionDetailPage() {
                         <li className="session-detail-read" key={action.id}>
                           <div className="session-detail-read-top">
                             <span>
-                              <strong>{action.opponent_name}</strong> {describe(action)} · {capitalize(action.street)}
+                              <strong>{action.opponent_name}</strong> {describeAction(action, formatChips)} · {capitalize(action.street)}
                             </span>
                             {percent !== null && (
                               <span className={`session-detail-percent session-detail-tone-${getLikelihoodTone(percent)}`}>

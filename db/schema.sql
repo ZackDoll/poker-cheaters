@@ -81,6 +81,13 @@ create table if not exists tracker_actions (
 -- Which version of the scoring weights produced the estimate (see api/_lib/statisticsWeights.js).
 alter table tracker_actions add column if not exists score_version text;
 
+-- The table the tracker follows. The pot and whose turn it is are worked out by replaying the
+-- actions (see api/_lib/table.js), so only the starting point and the final result are stored.
+alter table tracker_hands add column if not exists setup jsonb;   -- { seats, button, smallBlind, bigBlind, ante }
+alter table tracker_hands add column if not exists result jsonb;  -- { pot, winners: [{ id, amount }] }
+alter table tracker_actions add column if not exists all_in boolean not null default false;
+alter table tracker_actions alter column opponent_id drop not null;  -- null is the user's own action
+
 create index if not exists tracker_actions_hand_idx on tracker_actions(hand_id, created_at);
 create index if not exists tracker_actions_opponent_idx on tracker_actions(opponent_id);
 create index if not exists tracker_actions_session_idx on tracker_actions(session_id);
